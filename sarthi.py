@@ -33,11 +33,11 @@ from __future__ import annotations
 import json
 import re
 import sys
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from pipeline import _month_number, _safe_date  # noqa: E402  (tested date helpers)
+from pipeline import _infer_year, _month_number, _safe_date  # noqa: E402  (tested date helpers)
 
 # ---------------------------------------------------------------- gazetteer
 # canonical place -> aliases (English + Gujarati spellings as published)
@@ -101,17 +101,32 @@ DIVERSION_CUES = ["diverted routes", "operate on diverted", "traffic block"]
 NEGATION_CUES = ["નહીં", "cannot", "can not", "will not be able", "not be able"]
 
 
+_HEADER_PREFIXES = ("subject:", "from:", "source:", "date:", "sent:", "to:")
+
+
 def _body_only(text: str) -> str:
-    """Drop Subject/From/Source header lines so header dates/places never parse."""
+    """Drop header lines (any case) so header dates/places never parse."""
     keep = [ln for ln in text.splitlines()
-            if not ln.startswith(("Subject:", "From:", "Source:"))]
+            if not ln.lower().startswith(_HEADER_PREFIXES)]
     return "\n".join(keep)
 
 
 def _protect_abbreviations(text: str) -> str:
-    return (text.replace("એસ.જી.", "એસજી")
+    text = (text.replace("એસ.જી.", "એસજી")
                 .replace("L.G.", "LG")
                 .replace("S.G.", "SG"))
+    # "St. Xavier", "No. 7", initials "J. P. Nagar" must not split sentences:
+    # a split there separates a place from its closure cue and drops it.
+    text = re.sub(r"\b(St|Dr|Mr|Mrs|Ms|No|Rs|Sr|Jr|vs)\.", r"\1", text)
+    return re.sub(r"\b([A-Z])\.(?=\s+[A-Z])", r"\1", text)
+
+
+def _cue_in(cue: str, low: str) -> bool:
+    """Cue match not flanked by word characters (optional plural s), so
+    'shut' does not fire inside 'shuttle' and 'closure' still matches
+    'closures'. Lookarounds, not \\b: Gujarati cues end in combining
+    vowel signs, which Python's \\b does not treat as word characters."""
+    return re.search(rf"(?<!\w){re.escape(cue.lower())}(?:e?s)?(?!\w)", low) is not None
 
 _MONTHS_RE = (
     r"(January|February|March|April|May|June|July|August|September|October|"
@@ -131,15 +146,18 @@ def normalize_gujarati(text: str) -> str:
 
 
 def _parse_date(s: str, today: date) -> date | None:
+    # Year-less dates go through the pipeline's _infer_year: a date more
+    # than 90 days in the past means next year ("until January 10" seen
+    # in December), and 29 Feb rolls to the next leap year.
     s = s.strip().strip(",")
     m = re.match(rf"{_MONTHS_RE}\s+(\d{{1,2}})(?:st|nd|rd|th)?(?:,?\s+(\d{{4}}))?$", s, re.I)
     if m:
-        month = _month_number(m.group(1))
-        return _safe_date(int(m.group(3)) if m.group(3) else today.year, month, int(m.group(2)))
+        month, day = _month_number(m.group(1)), int(m.group(2))
+        return _safe_date(int(m.group(3)), month, day) if m.group(3) else _infer_year(month, day, today)
     m = re.match(rf"(\d{{1,2}})(?:st|nd|rd|th)?\s+{_MONTHS_RE}(?:,?\s+(\d{{4}}))?$", s, re.I)
     if m:
-        month = _month_number(m.group(2))
-        return _safe_date(int(m.group(3)) if m.group(3) else today.year, month, int(m.group(1)))
+        month, day = _month_number(m.group(2)), int(m.group(1))
+        return _safe_date(int(m.group(3)), month, day) if m.group(3) else _infer_year(month, day, today)
     return None
 
 
@@ -150,10 +168,13 @@ def _parse_time(s: str) -> time | None:
     m = re.match(r"(\d{1,2})(?::(\d{2}))?(am|pm)$", s)
     if not m:
         return None
-    h = int(m.group(1)) % 12
+    hour, minute = int(m.group(1)), int(m.group(2) or 0)
+    if minute > 59 or not 1 <= hour <= 12:
+        return None  # malformed time ("8:99am", "15am") must not crash parsing
+    h = hour % 12
     if m.group(3) == "pm":
         h += 12
-    return time(h, int(m.group(2) or 0))
+    return time(h, minute)
 
 
 def extract_window(text: str, today: date) -> dict:
@@ -169,12 +190,15 @@ def extract_window(text: str, today: date) -> dict:
     if m:
         d1, d2 = _parse_date(m.group("d1"), today), _parse_date(m.group("d2"), today)
         t1, t2 = _parse_time(m.group("t1")), _parse_time(m.group("t2"))
-        if d1 and t1:
-            win["start_dt"] = datetime.combine(d1, t1).isoformat()
+        # A malformed time degrades to date granularity; the dates stand.
+        if d1:
             win["start"] = d1.isoformat()
-        if d2 and t2:
-            win["end_dt"] = datetime.combine(d2, t2).isoformat()
+            if t1:
+                win["start_dt"] = datetime.combine(d1, t1).isoformat()
+        if d2:
             win["end"] = d2.isoformat()
+            if t2:
+                win["end_dt"] = datetime.combine(d2, t2).isoformat()
 
     # date range: "from December 1, 2026, to January 31, 2027" / Gujarati-normalized
     # "5 December, 2026 ... 4 February, 2027" (start/end stated in one passage)
@@ -199,12 +223,17 @@ def extract_window(text: str, today: date) -> dict:
                 win["end"] = d2.isoformat()
     if not win["start"]:
         # two explicit full dates in order (e.g. Gujarati notice: start date, then end date)
-        full = [m.group(0) for m in re.finditer(rf"{_MONTHS_RE}\s+\d{{1,2}},\s+\d{{4}}|\d{{1,2}}\s+{_MONTHS_RE},?\s+\d{{4}}", t, re.I)]
-        parsed = [d for d in (_parse_date(f, today) for f in full) if d]
+        parsed = [(m, d) for m in re.finditer(rf"{_MONTHS_RE}\s+\d{{1,2}},\s+\d{{4}}|\d{{1,2}}\s+{_MONTHS_RE},?\s+\d{{4}}", t, re.I)
+                  if (d := _parse_date(m.group(0), today))]
         if len(parsed) >= 2:
-            win["start"], win["end"] = parsed[0].isoformat(), parsed[1].isoformat()
+            win["start"], win["end"] = parsed[0][1].isoformat(), parsed[1][1].isoformat()
         elif len(parsed) == 1:
-            win["start"] = parsed[0].isoformat()
+            m, d = parsed[0]
+            # "closed until December 20, 2026" states an end, not a start.
+            if "until" in t[max(0, m.start() - 12):m.start()].lower():
+                win["end"] = d.isoformat()
+            else:
+                win["start"] = d.isoformat()
 
     # daily hours: "daily between midnight and 5 am" / "between 12 midnight and 5 am"
     m = re.search(rf"between\s+(?P<t1>{_TIME_RE})\s+and\s+(?P<t2>{_TIME_RE})", t, re.I)
@@ -237,14 +266,31 @@ def _sentences(text: str) -> list[str]:
 
 
 def _places_in(sentence: str) -> list[str]:
-    hits: list[str] = []
     low = sentence.lower()
+    occurrences: dict[str, list[tuple[int, int]]] = {}
     for canonical, aliases in GAZETTEER.items():
+        spans: list[tuple[int, int]] = []
         for alias in aliases:
-            if alias.lower() in low:
-                if canonical not in hits:
-                    hits.append(canonical)
-                break
+            a = alias.lower()
+            i = low.find(a)
+            while i >= 0:
+                spans.append((i, i + len(a)))
+                i = low.find(a, i + 1)
+        if spans:
+            occurrences[canonical] = spans
+    hits: list[str] = []
+    for canonical, spans in occurrences.items():
+        # A place named only as the suffix of a longer place name
+        # ("Marwar" inside "Pali Marwar") is not itself mentioned; a
+        # standalone occurrence still counts. Prefix containment is
+        # different: "Makarba underpass" does implicate Makarba.
+        contained = all(
+            any(o_start < s and e == o_end
+                for other, other_spans in occurrences.items() if other != canonical
+                for o_start, o_end in other_spans)
+            for s, e in spans)
+        if not contained:
+            hits.append(canonical)
     return hits
 
 
@@ -272,9 +318,9 @@ def extract_places(text: str) -> dict:
         places = _places_in(sent)
         if not places:
             continue
-        is_alt = any(cue.lower() in low for cue in ALTERNATIVE_CUES)
-        is_closure = any(cue.lower() in low for cue in CLOSURE_CUES)
-        if any(cue.lower() in low for cue in NEGATION_CUES):
+        is_alt = any(_cue_in(cue, low) for cue in ALTERNATIVE_CUES)
+        is_closure = any(_cue_in(cue, low) for cue in CLOSURE_CUES)
+        if any(_cue_in(cue, low) for cue in NEGATION_CUES):
             is_alt, is_closure = False, True  # "cannot be used" is a closure, not an alternative
         if is_alt:
             alt_sentences.append(sent)
@@ -288,19 +334,25 @@ def extract_places(text: str) -> dict:
     core_places: list[str] = []
     for sent in alt_sentences:
         low = sent.lower()
-        places = _places_in(sent)
         if "additional stoppages" in low:
             continue  # stoppages are modelled separately, not as a road route
+        # Route order is the order the notice names places in (a via
+        # chain is a sequence), not gazetteer order.
+        places = sorted(_places_in(sent), key=lambda p: _place_index(low, p))
         via_idx = low.find(" via ")
-        if via_idx >= 0:
-            before = [p for p in places if 0 <= _place_index(low, p) < via_idx]
-            after = [p for p in places if _place_index(low, p) > via_idx]
-            core = after or places
+        before = [p for p in places if 0 <= _place_index(low, p) < via_idx] if via_idx >= 0 else []
+        after = [p for p in places if _place_index(low, p) > via_idx] if via_idx >= 0 else []
+        if via_idx >= 0 and after:
             dest = before[0] if before else None
+            core = after
             display = (f"{dest} via " if dest else "") + " → ".join(core)
             route_places = ([dest] if dest else []) + core
         else:
-            core = [p for p in places if p not in affected] or places
+            # No route core once affected endpoints are stripped means the
+            # sentence names no alternative; never recommend a closed place.
+            core = [p for p in places if p not in affected]
+            if not core:
+                continue
             display = " → ".join(core)
             route_places = core
         routes.append({"places": route_places, "display": display, "sentence": sent})
@@ -312,20 +364,27 @@ def extract_places(text: str) -> dict:
             "affected_provenance": affected_prov}
 
 
+_STOPPAGE_NAMES = {name.lower(): canonical
+                   for canonical, aliases in GAZETTEER.items()
+                   for name in [canonical, *aliases]}
+
+
 def extract_stoppages(text: str) -> list[str]:
-    m = re.search(r"additional stoppages at\s+([^.]+)\.", _body_only(text), re.I)
+    # Trailing period optional: a stoppage list at end of text still counts.
+    m = re.search(r"additional stoppages at\s+([^.]+)", _body_only(text), re.I)
     if not m:
         return []
     raw = m.group(1)
     names = [n.strip() for n in re.split(r",|\band\b", raw) if n.strip()]
-    # keep only real gazetteer places (drops trailing prose like "the report said")
-    return [n for n in names if n in GAZETTEER]
+    # keep only real gazetteer places, any case (drops trailing prose
+    # like "the report said")
+    return [_STOPPAGE_NAMES[n.lower()] for n in names if n.lower() in _STOPPAGE_NAMES]
 
 
 def _source_short(text: str) -> str:
     """Short source code for SMS, e.g. 'GSTV 4Dec' (from the From header)."""
     for line in text.splitlines():
-        if line.startswith("From:"):
+        if line.lower().startswith("from:"):
             m = re.search(r"reported by ([^,)]+),?\s*(\d{1,2})\s+([A-Za-z]{3})", line)
             if m:
                 return f"{m.group(1).strip()} {m.group(2)}{m.group(3)}"
@@ -339,9 +398,9 @@ def parse_transport_notice(text: str, source_name: str, today: date) -> dict:
     title = source_name
     src = None
     for line in text.splitlines():
-        if line.startswith("Subject:"):
+        if line.lower().startswith("subject:"):
             title = line.split(":", 1)[1].strip()
-        if line.startswith("Source:"):
+        if line.lower().startswith("source:"):
             src = line.split(":", 1)[1].strip()
     win = extract_window(text, today)
     # Gujarati midnight boundaries: "રાત્રે 12 વાગ્યાથી ... સુધી" pins 00:00 ends
@@ -363,7 +422,7 @@ def parse_transport_notice(text: str, source_name: str, today: date) -> dict:
     if kind == "mixed":
         rail_places: list[str] = []
         for sent in _sentences(text):
-            if any(cue in sent.lower() for cue in DIVERSION_CUES):
+            if any(_cue_in(cue, sent.lower()) for cue in DIVERSION_CUES):
                 for p in _places_in(sent):
                     if p not in rail_places:
                         rail_places.append(p)
@@ -386,8 +445,10 @@ def parse_transport_notice(text: str, source_name: str, today: date) -> dict:
 
     road_alt_missing = kind == "mixed" and not places["alternative_routes"]
     has_alt = bool(places["alternative_routes"] or stoppages)
-    # Confidence is a completeness label, not an accuracy score.
-    if win["start"] and places["affected"] and has_alt and not road_alt_missing:
+    # Confidence is a completeness label, not an accuracy score. High
+    # needs a complete window (start and an end), not a start alone.
+    if (win["start"] and (win["end"] or win["diversion_until"])
+            and places["affected"] and has_alt and not road_alt_missing):
         confidence = "high"
     elif win["start"] and places["affected"]:
         confidence = "medium"
@@ -419,6 +480,8 @@ TEMPLATES = {
     "en": {
         "affected": "Your route is affected: {what}",
         "window": "From {start} to {end}",
+        "from": "From {start}",
+        "until_date": "Until {end}",
         "daily": "Daily {hours}",
         "until": "Diverted until {end}",
         "alternative": "Alternative: {alt}",
@@ -430,6 +493,8 @@ TEMPLATES = {
     "gu": {
         "affected": "તમારો રૂટ અસરગ્રસ્ત છે: {what}",
         "window": "{start} થી {end} સુધી",
+        "from": "{start} થી",
+        "until_date": "{end} સુધી",
         "daily": "દરરોજ {hours}",
         "until": "{end} સુધી ડાયવર્ટ",
         "alternative": "વૈકલ્પિક રૂટ: {alt}",
@@ -441,6 +506,8 @@ TEMPLATES = {
     "hi": {
         "affected": "आपका रूट प्रभावित है: {what}",
         "window": "{start} से {end} तक",
+        "from": "{start} से",
+        "until_date": "{end} तक",
         "daily": "रोज़ {hours}",
         "until": "{end} तक डायवर्ट",
         "alternative": "वैकल्पिक रूट: {alt}",
@@ -498,21 +565,36 @@ def _fmt_date(iso: str | None, lang: str = "en") -> str:
     return d.strftime("%d %b %Y")
 
 
+def _sub_expired(sub: dict, today: date) -> bool:
+    end_dt = sub.get("end_dt")
+    if end_dt:
+        edt = datetime.fromisoformat(end_dt)
+        # A window ending at 00:00 on its end date is already over that
+        # day; its last live day is the day before.
+        last_live = edt.date() - timedelta(days=1) if edt.time() == time(0, 0) else edt.date()
+        return today > last_live
+    end_iso = sub.get("end")
+    return bool(end_iso and date.fromisoformat(end_iso[:10]) < today)
+
+
 def build_alert(notice: dict, commuter: dict, today: date) -> dict | None:
     """Alert if a live sub-window matches the commuter's saved places.
 
     Expiry is per sub-window: a mixed road+rail notice stops alerting road
     commuters when the road window ends, even while rail diversion continues.
+    A low-confidence record (no usable window) is flagged for operator
+    review and never alerts commuters.
     """
-    routes = set(commuter["routes"])
+    if notice.get("confidence") == "low":
+        return None
+    routes = set(commuter.get("routes") or [])
     matched: list[str] = []
     matched_types: list[str] = []
     for sub in notice["sub_windows"]:
         hits = [p for p in sub["places"] if p in routes]
         if not hits:
             continue
-        end_iso = sub.get("end")
-        if end_iso and date.fromisoformat(end_iso[:10]) < today:
+        if _sub_expired(sub, today):
             continue  # this sub-window has expired: no alert for it
         for p in hits:
             if p not in matched:
@@ -520,13 +602,13 @@ def build_alert(notice: dict, commuter: dict, today: date) -> dict | None:
         matched_types.append(sub["type"])
     if not matched:
         return None
-    return {"commuter": commuter["name"], "matched_places": matched,
+    return {"commuter": commuter.get("name", "commuter"), "matched_places": matched,
             "matched_types": matched_types,
             "notice_title": notice["title"], "confidence": notice["confidence"]}
 
 
 def render_alert(notice: dict, alert: dict, lang: str) -> dict:
-    t = TEMPLATES[lang]
+    t = TEMPLATES.get(lang, TEMPLATES["en"])  # unknown language renders in English
     win = notice["window"]
     loc = lambda p: _localize_place(p, lang)  # noqa: E731
     what = ", ".join(loc(p) for p in alert["matched_places"])
@@ -536,6 +618,10 @@ def render_alert(notice: dict, alert: dict, lang: str) -> dict:
     elif win.get("start") and win.get("end"):
         lines.append(t["window"].format(start=_fmt_date(win["start"], lang),
                                          end=_fmt_date(win["end"], lang)))
+    elif win.get("start"):
+        lines.append(t["from"].format(start=_fmt_date(win["start"], lang)))
+    elif win.get("end"):
+        lines.append(t["until_date"].format(end=_fmt_date(win["end"], lang)))
     if win.get("daily_hours"):
         lines.append(t["daily"].format(hours=win["daily_hours"]))
     if notice["extra_stoppages"] and "rail" in alert["matched_types"]:
@@ -599,6 +685,7 @@ def main() -> int:
         print(a["rendered"]["whatsapp"])
         print(f"   (SMS {a['rendered']['sms_chars']} chars)")
     out_path = Path(__file__).resolve().parent / "outputs" / "alerts.json"
+    out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
     print(f"\nWrote {out_path}")
     print(f"Elapsed: {_time.perf_counter() - t0:.3f}s for {len(result['notices'])} notices")

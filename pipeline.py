@@ -200,6 +200,8 @@ def _find_time(text: str, start: int, end: int) -> tuple[int, int, int, str | No
     ampm = m.group(4)
     if hour > 23 or minute > 59 or second > 59:
         return None
+    if ampm and hour > 12:
+        return None  # "13:00 PM" is malformed; adjusting it would crash time()
     if ampm:
         if ampm.lower() == "pm" and hour != 12:
             hour += 12
@@ -606,12 +608,26 @@ def ingest_folder(folder: Path, today: date) -> list[dict]:
     return items
 
 
+def _fetch_error_item(host: str, url: str, message: str) -> dict:
+    return {
+        "title": f"Notice at {host}", "source": host,
+        "category": "other", "deadline_ist": None,
+        "deadline_text": None, "confidence": None,
+        "other_deadlines": [], "urgency": "later",
+        "next_action": "Fetch failed — check the link and retry",
+        "days_left": None, "source_url": url,
+        "fetch_error": message, "_candidates": [],
+    }
+
+
 def ingest_url(url: str, today: date) -> dict:
     """Fetch one notice page (Olostep when a key is configured) and
     parse it. Fetch failures become checklist items, not crashes."""
-    import olostep_fetch  # local module; stdlib only
-
     host = urlparse(url).hostname or url
+    try:
+        import olostep_fetch  # local module; stdlib only
+    except ImportError as exc:
+        return _fetch_error_item(host, url, f"olostep_fetch module unavailable: {exc}")
     try:
         fetched = olostep_fetch.fetch_notice(
             url,
@@ -619,15 +635,7 @@ def ingest_url(url: str, today: date) -> dict:
             fixture_path=os.environ.get("OLOSTEP_FIXTURE"),
         )
     except olostep_fetch.FetchError as exc:
-        return {
-            "title": f"Notice at {host}", "source": host,
-            "category": "other", "deadline_ist": None,
-            "deadline_text": None, "confidence": None,
-            "other_deadlines": [], "urgency": "later",
-            "next_action": "Fetch failed — check the link and retry",
-            "days_left": None, "source_url": url,
-            "fetch_error": str(exc), "_candidates": [],
-        }
+        return _fetch_error_item(host, url, str(exc))
     title = fetched["title"] or f"Notice at {host}"
     text = f"Subject: {title}\nFrom: {host}\n\n{fetched['text']}"
     item = parse_notice(text, host, today)

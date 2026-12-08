@@ -13,7 +13,7 @@
 
 == Ahmedabad Train Diversions Announced for Railway Works
    kind=mixed confidence=medium window={'start': '2026-12-05', 'end': '2026-12-07', 'start_dt': '2026-12-05T08:00:00', 'end_dt': '2026-12-07T20:00:00', 'daily_hours': None, 'diversion_until': '2026-12-21'}
-   affected=['Adaraj Moti', 'Gandhinagar']
+   affected=['Adaraj Moti', 'Gandhinagar', 'Ahmedabad', 'Mehsana', 'Palanpur']
    alternative routes=[] stoppages=['Mehsana', 'Palanpur', 'Abu Road', 'Phalna', 'Marwar', 'Pali Marwar']
    sub-windows=[('road', ['Adaraj Moti', 'Gandhinagar'], '2026-12-07'), ('rail', ['Satlana', 'Dudia', 'Dundada', 'Luni', 'Samdari', 'Bhildi', 'Ahmedabad', 'Mehsana', 'Palanpur', 'Abu Road', 'Phalna', 'Marwar', 'Pali Marwar'], '2026-12-21')] road_alt_missing=True source_short='Urban Acres 3Dec'
 
@@ -26,15 +26,15 @@
 વૈકલ્પિક રૂટ: બીઆરટીએસ કોરિડોર (મણિનગર); ખોખરા via એલ.જી. કોર્નર → સિદ્ધિવિનાયક સર્કલ → હેડકી ગાર્ડન → અનુપમ બ્રિજ
 મુસાફરી પહેલા ચકાસો.
 સ્ત્રોત: https://theliveahmedabad.com/2026/12/02/ahmedabad-traffic-diversions-for-two-months-due-to-bullet-train-project-work/
-   (SMS 263 chars)
+   (SMS 263 chars, 4 UCS-2 segments)
 
 [Commuter B — Sarkhej to SG Highway office commuter (sample)] matched=['Makarba', 'Sarkhej', 'SG Highway']
 *Your route is affected: Makarba, Sarkhej, SG Highway*
-From 05 Dec 2026 to 04 Feb 2027
+From 05 Dec 2026 to 03 Feb 2027
 Alternative: Makarba overbridge; LC-24; LC-26 (Katariya underpass)
 Verify before travel.
 Source: https://www.gstv.in/news/gujarat/ahmedabad/the-makarba-underpass-in-ahmedabad-will-be-closed-for-2-months-an-alternative-route-for-motorists-will-be-announced-from-december-5
-   (SMS 188 chars)
+   (SMS 188 chars, 2 GSM-7 segments)
 
 [Commuter C — Mehsana rail passenger (sample)] matched=['Mehsana']
 *आपका रूट प्रभावित है: मेहसाणा*
@@ -42,7 +42,9 @@ Source: https://www.gstv.in/news/gujarat/ahmedabad/the-makarba-underpass-in-ahme
 अतिरिक्त स्टॉप: मेहसाणा, पालनपुर, आबू रोड, फालना, मारवाड़, पाली मारवाड़
 यात्रा से पहले जांचें।
 स्रोत: https://urbanacres.in/ahmedabad-train-diversions-a-uae1ed4ccd554beed3/
-   (SMS 172 chars)
+   (SMS 172 chars, 3 UCS-2 segments)
+
+-- Operator review (0 notice(s) need a human look) --
 
 Wrote /home/hatch/workspace/goals/wfeo-hackathon-2027-sam10-voyagers/files/sarthialert-prototype/outputs/alerts.json
-Elapsed: 0.012s for 3 notices
+Elapsed: 0.023s for 3 notices

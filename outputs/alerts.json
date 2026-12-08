@@ -27,8 +27,10 @@
           ],
           "start": "2026-12-01",
           "end": "2027-01-31",
+          "end_capped": false,
           "start_dt": null,
-          "end_dt": null
+          "end_dt": null,
+          "daily_hours": "00:00-05:00"
         }
       ],
       "affected_places": [
@@ -73,6 +75,9 @@
       "extra_stoppages": [],
       "road_alternative_missing": false,
       "confidence": "high",
+      "end_capped": false,
+      "operator_review": false,
+      "operator_review_reasons": [],
       "provenance": {
         "affected": {
           "Jashodanagar": "Jashodanagar to Ghodasar: The BRTS corridor connecting Jashodanagar Char Rasta to Ghodasar Char Rasta will remain closed.",
@@ -85,7 +90,8 @@
         "alternatives": [
           "Maninagar Railway Station to Railway Crossing: The BRTS corridor can be used as an alternative route.",
           "Towards Khokhra: Commuters can travel via LG Corner, Siddhi Vinayak Circle, Hedki Garden and Anupam Bridge."
-        ]
+        ],
+        "window_end": "end date as stated in the notice"
       }
     },
     {
@@ -113,8 +119,10 @@
           ],
           "start": "2026-12-05",
           "end": "2027-02-04",
+          "end_capped": false,
           "start_dt": "2026-12-05T00:00:00",
-          "end_dt": "2027-02-04T00:00:00"
+          "end_dt": "2027-02-04T00:00:00",
+          "daily_hours": null
         }
       ],
       "affected_places": [
@@ -160,6 +168,9 @@
       "extra_stoppages": [],
       "road_alternative_missing": false,
       "confidence": "high",
+      "end_capped": false,
+      "operator_review": false,
+      "operator_review_reasons": [],
       "provenance": {
         "affected": {
           "Makarba": "5 ડિસેમ્બરથી 4 ફેબ્રુઆરી સુધી અંડરપાસ બંધ\n\nપશ્ચિમ રેલવે દ્વારા હાથ ધરાનારી ડબલિંગની કામગીરીને ધ્યાનમાં રાખીને અંડરપાસ નંબર 21(A), એટલે કે બતક સર્કલ મકરબા અંડરપાસ, તમામ પ્રકારનાં વાહનો માટે બંધ રહેશે.",
@@ -172,7 +183,8 @@
           "- બતક સર્કલથી મકરબા તરફ જવા માટે નવા બનેલા મકરબા ઓવરબ્રિજનો ઉપયોગ કરી શકાશે.",
           "- બતક સર્કલથી નવા બ્રિજની નીચેથી મકરબા ટોરેન્ટ પાવર પાસે આવેલા રેલવે ફાટક નંબર LC-24 મારફતે એસજી હાઇવે તરફ અવરજવર કરી શકાશે.",
           "- સરખેજ અને મકરબા તરફથી એસજી હાઇવે તરફ જવા માટે મકરબા કટરિયા અંડરપાસ (LC-26)નો ઉપયોગ કરવાનો રહેશે."
-        ]
+        ],
+        "window_end": "end date as stated in the notice"
       }
     },
     {
@@ -197,8 +209,10 @@
           ],
           "start": "2026-12-05",
           "end": "2026-12-07",
+          "end_capped": false,
           "start_dt": "2026-12-05T08:00:00",
-          "end_dt": "2026-12-07T20:00:00"
+          "end_dt": "2026-12-07T20:00:00",
+          "daily_hours": null
         },
         {
           "type": "rail",
@@ -219,13 +233,18 @@
           ],
           "start": "2026-12-05",
           "end": "2026-12-21",
+          "end_capped": false,
           "start_dt": null,
-          "end_dt": null
+          "end_dt": null,
+          "daily_hours": null
         }
       ],
       "affected_places": [
         "Adaraj Moti",
-        "Gandhinagar"
+        "Gandhinagar",
+        "Ahmedabad",
+        "Mehsana",
+        "Palanpur"
       ],
       "alternative_places": [],
       "alternative_routes": [],
@@ -242,14 +261,21 @@
       ],
       "road_alternative_missing": true,
       "confidence": "medium",
+      "end_capped": false,
+      "operator_review": false,
+      "operator_review_reasons": [],
       "provenance": {
         "affected": {
           "Adaraj Moti": "Railway crossing number 7 on the Adaraj Moti-Gandhinagar route will remain closed to road traffic from 8am on December 5 until 8pm on December 7, according to a Western Railway update cited by Divya Bhaskar.",
-          "Gandhinagar": "Railway crossing number 7 on the Adaraj Moti-Gandhinagar route will remain closed to road traffic from 8am on December 5 until 8pm on December 7, according to a Western Railway update cited by Divya Bhaskar."
+          "Gandhinagar": "Railway crossing number 7 on the Adaraj Moti-Gandhinagar route will remain closed to road traffic from 8am on December 5 until 8pm on December 7, according to a Western Railway update cited by Divya Bhaskar.",
+          "Ahmedabad": "As a result, around 11 trains travelling through Ahmedabad, Mehsana and Palanpur will operate on diverted routes until December 21.",
+          "Mehsana": "As a result, around 11 trains travelling through Ahmedabad, Mehsana and Palanpur will operate on diverted routes until December 21.",
+          "Palanpur": "As a result, around 11 trains travelling through Ahmedabad, Mehsana and Palanpur will operate on diverted routes until December 21."
         },
         "alternatives": [
           "The diverted services will receive additional stoppages at Mehsana, Palanpur, Abu Road, Phalna, Marwar and Pali Marwar, the report said."
-        ]
+        ],
+        "window_end": "end date as stated in the notice"
       }
     }
   ],
@@ -268,7 +294,9 @@
       "rendered": {
         "whatsapp": "*તમારો રૂટ અસરગ્રસ્ત છે: ઘોડાસર, મણિનગર*\n1 ડિસેમ્બર 2026 થી 31 જાન્યુઆરી 2027 સુધી\nદરરોજ 00:00-05:00\nવૈકલ્પિક રૂટ: બીઆરટીએસ કોરિડોર (મણિનગર); ખોખરા via એલ.જી. કોર્નર → સિદ્ધિવિનાયક સર્કલ → હેડકી ગાર્ડન → અનુપમ બ્રિજ\nમુસાફરી પહેલા ચકાસો.\nસ્ત્રોત: https://theliveahmedabad.com/2026/12/02/ahmedabad-traffic-diversions-for-two-months-due-to-bullet-train-project-work/",
         "sms": "તમારો રૂટ અસરગ્રસ્ત છે: ઘોડાસર, મણિનગર 1 ડિસેમ્બર 2026 થી 31 જાન્યુઆરી 2027 સુધી દરરોજ 00:00-05:00 વૈકલ્પિક રૂટ: બીઆરટીએસ કોરિડોર (મણિનગર); ખોખરા via એલ.જી. કોર્નર → સિદ્ધિવિનાયક સર્કલ → હેડકી ગાર્ડન → અનુપમ બ્રિજ મુસાફરી પહેલા ચકાસો. Src: The Live Ahmedabad 2Dec",
-        "sms_chars": 263
+        "sms_chars": 263,
+        "sms_encoding": "UCS-2",
+        "sms_segments": 4
       }
     },
     {
@@ -284,9 +312,11 @@
       "notice_title": "Makarba underpass closure notice (Gujarati original, GSTV)",
       "confidence": "high",
       "rendered": {
-        "whatsapp": "*Your route is affected: Makarba, Sarkhej, SG Highway*\nFrom 05 Dec 2026 to 04 Feb 2027\nAlternative: Makarba overbridge; LC-24; LC-26 (Katariya underpass)\nVerify before travel.\nSource: https://www.gstv.in/news/gujarat/ahmedabad/the-makarba-underpass-in-ahmedabad-will-be-closed-for-2-months-an-alternative-route-for-motorists-will-be-announced-from-december-5",
-        "sms": "Your route is affected: Makarba, Sarkhej, SG Highway From 05 Dec 2026 to 04 Feb 2027 Alternative: Makarba overbridge; LC-24; LC-26 (Katariya underpass) Verify before travel. Src: GSTV 4Dec",
-        "sms_chars": 188
+        "whatsapp": "*Your route is affected: Makarba, Sarkhej, SG Highway*\nFrom 05 Dec 2026 to 03 Feb 2027\nAlternative: Makarba overbridge; LC-24; LC-26 (Katariya underpass)\nVerify before travel.\nSource: https://www.gstv.in/news/gujarat/ahmedabad/the-makarba-underpass-in-ahmedabad-will-be-closed-for-2-months-an-alternative-route-for-motorists-will-be-announced-from-december-5",
+        "sms": "Your route is affected: Makarba, Sarkhej, SG Highway From 05 Dec 2026 to 03 Feb 2027 Alternative: Makarba overbridge; LC-24; LC-26 (Katariya underpass) Verify before travel. Src: GSTV 4Dec",
+        "sms_chars": 188,
+        "sms_encoding": "GSM-7",
+        "sms_segments": 2
       }
     },
     {
@@ -302,8 +332,11 @@
       "rendered": {
         "whatsapp": "*आपका रूट प्रभावित है: मेहसाणा*\n21 दिसंबर 2026 तक डायवर्ट\nअतिरिक्त स्टॉप: मेहसाणा, पालनपुर, आबू रोड, फालना, मारवाड़, पाली मारवाड़\nयात्रा से पहले जांचें।\nस्रोत: https://urbanacres.in/ahmedabad-train-diversions-a-uae1ed4ccd554beed3/",
         "sms": "आपका रूट प्रभावित है: मेहसाणा 21 दिसंबर 2026 तक डायवर्ट अतिरिक्त स्टॉप: मेहसाणा, पालनपुर, आबू रोड, फालना, मारवाड़, पाली मारवाड़ यात्रा से पहले जांचें। Src: Urban Acres 3Dec",
-        "sms_chars": 172
+        "sms_chars": 172,
+        "sms_encoding": "UCS-2",
+        "sms_segments": 3
       }
     }
-  ]
+  ],
+  "operator_review": []
 }
